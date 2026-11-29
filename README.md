@@ -13,13 +13,13 @@ Updating a meta description on 200 pages, a price on 80 products or a tag on eve
 ## Features
 
 - **A real spreadsheet.** Arrow keys, Enter to edit, Tab, range selection, copy and paste with Excel and Google Sheets, a fill handle, column resizing, and a pinned title column.
-- **The right editor for each field.** Text, textareas and Markdown, slugs, numbers, dates, toggles (Enter flips them), select, radio, button group and checkboxes, and pickers with search for entries, terms, users and assets.
+- **The right editor for each field.** Text, textareas and Markdown, slugs, numbers, dates, toggles (Enter flips them), select, radio, button group and checkboxes, and pickers with search for entries, terms, users and assets. Dates and times are shown in the same time zone as the entry form.
 - **Find and replace** in one column or every text column, with match case and whole-cell options and a count before you replace.
 - **CSV out and in.** Export the sheet, edit it anywhere, import it back. Rows are matched by ID (or slug), and imported values show up as unsaved changes you can check before saving. Cells that could run as formulas in Excel are written safely.
 - **Undo and redo** for every edit, paste, fill, replace and import (Ctrl+Z, Ctrl+Y). Ctrl+S saves.
 - **Nothing is saved until you press Save.** Changed cells are highlighted. Values that cannot be right (a word in a number field, an unknown tag) are marked red straight away and not sent.
-- **Saved the Statamic way.** Each entry is saved through its blueprint's validation rules, fieldtype processing, revisions (as a working copy where revisions are on) and last-modified tracking, exactly like the publish form. Errors come back on the exact cell.
-- **Respects permissions.** Users need the new *Use the spreadsheet* permission. On top of that, they only see entries they can view, can only change entries they can edit, need publish rights to change the status, and cannot change the author unless they may edit other authors' entries.
+- **Saved the Statamic way.** Each entry is saved through its blueprint's validation rules, fieldtype processing, revisions and last-modified tracking, exactly like the publish form. Where revisions are on, the sheet shows and saves the working copy, and publishing is done on the entry page. Errors come back on the exact cell.
+- **Respects permissions.** Users need the new *Use the spreadsheet* permission. On top of that, they only see entries they can view, can only change entries they can edit, need publish rights to change the status, and cannot change the author unless they may edit other authors' entries. Pasted ids only show titles and names the user may view.
 - **Multi-site aware.** Switch site, and fields that are not localizable are locked on translations.
 - **Edit in Spreadsheet** bulk action in every entry listing: select entries, open just those.
 - Dark mode, small screens, keyboard only.
@@ -65,6 +65,7 @@ php artisan vendor:publish --tag=statamic-spreadsheet-config
 | Option | Default | What it does |
 |---|---|---|
 | `limit` | `2000` | Most entries loaded into one sheet (`STATAMIC_SPREADSHEET_LIMIT`). Search or open a selection to edit the rest |
+| `chunk` | `100` | Entries saved per request (`STATAMIC_SPREADSHEET_CHUNK`). Big saves are sent in parts so no request runs into the server's time limit; lower it if saves still time out |
 
 ## Good to know
 

@@ -34,6 +34,7 @@ class Saver
 
         // Work on a copy, so a failed save leaves the cached entry untouched.
         $entry = clone $entry->fromWorkingCopy();
+        $uriBefore = $this->freshUri($entry);
         $blueprint = $entry->blueprint();
         $hasOrigin = $entry->hasOrigin();
         $errors = [];
@@ -60,7 +61,10 @@ class Saver
             }
         }
 
-        if (array_key_exists('published', $values) && ! $this->user->can('publish', $entry)) {
+        if (array_key_exists('published', $values) && $collection->revisionsEnabled()) {
+            // Like the entry form: with revisions, publishing makes a revision on the entry page.
+            $errors['published'][] = __('This collection uses revisions. Publish or unpublish it on the entry page.');
+        } elseif (array_key_exists('published', $values) && ! $this->user->can('publish', $entry)) {
             $errors['published'][] = __('You are not allowed to publish or unpublish this entry.');
         }
 
@@ -131,7 +135,9 @@ class Saver
             $entry->published((bool) $published);
         }
 
-        if ($clash = $this->uriClash($entry)) {
+        // Only a change that moves the entry to another URL can make it clash. Checking
+        // every save searched all entries each time, which made big saves very slow.
+        if ($this->freshUri($entry) !== $uriBefore && ($clash = $this->uriClash($entry))) {
             return $this->fail(array_key_exists('slug', $values) ? 'slug' : '_row', __('Another entry already uses the URL :uri.', ['uri' => $clash]));
         }
 
@@ -147,12 +153,17 @@ class Saver
         return ['ok' => true, 'errors' => [], 'note' => $note];
     }
 
-    private function uriClash(EntryContract $entry): ?string
+    /** The entry's URL as it is now. The URL is cached per entry, so the cache is dropped first. */
+    private function freshUri(EntryContract $entry): ?string
     {
-        // The URI is cached per entry, so drop it to see the new slug.
         Blink::store('entry-uris')->forget($entry->id());
 
-        $uri = $entry->uri();
+        return $entry->uri();
+    }
+
+    private function uriClash(EntryContract $entry): ?string
+    {
+        $uri = $this->freshUri($entry);
 
         if (! $uri) {
             return null;

@@ -35,6 +35,43 @@ class Lookup
         };
     }
 
+    /**
+     * Titles for pasted or imported ids. Items the field does not allow, or the
+     * user may not view, come back as not found, so their titles (and people's
+     * names and email addresses) stay hidden.
+     */
+    public function describe(array $column, array $ids): array
+    {
+        $labels = Rows::describe($column['relationship'], $ids);
+
+        foreach ($labels as $id => $label) {
+            if (empty($label['missing']) && ! $this->allowed($column, (string) $id)) {
+                $labels[$id] = ['title' => (string) $id, 'missing' => true];
+            }
+        }
+
+        return $labels;
+    }
+
+    private function allowed(array $column, string $id): bool
+    {
+        $in = fn ($allowed, string $handle) => ! $allowed || in_array($handle, (array) $allowed, true);
+
+        return match ($column['relationship'] ?? null) {
+            'entries' => ($entry = Entry::find($id))
+                && $in($column['collections'] ?? null, $entry->collectionHandle())
+                && $this->user->can('view', $entry),
+            'terms' => ($term = Term::find($id))
+                && $in($column['taxonomies'] ?? null, $term->taxonomyHandle())
+                && $this->user->can('view', $term->taxonomy()),
+            'users' => $this->user->isSuper() || $this->user->can('view users'),
+            'assets' => ($asset = Asset::find($id))
+                && $in($column['container'] ?? null, $asset->containerHandle())
+                && $this->user->can('view', $asset->container()),
+            default => false,
+        };
+    }
+
     private function entries(array $collections, string $query, ?string $site, int $limit): array
     {
         $collections = collect($collections ?: Collection::handles()->all())

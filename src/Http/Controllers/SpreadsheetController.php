@@ -65,6 +65,7 @@ class SpreadsheetController extends CpController
             'site' => $site,
             'ids' => array_values(array_filter(explode(',', (string) $request->input('ids')))),
             'limit' => (int) config('statamic.spreadsheet.limit', 2000),
+            'chunk' => max(1, (int) config('statamic.spreadsheet.chunk', 100)),
             'rowsUrl' => cp_route('karelia-spreadsheet.rows', $collection->handle()),
             'saveUrl' => cp_route('karelia-spreadsheet.save', $collection->handle()),
             'lookupUrl' => cp_route('karelia-spreadsheet.lookup', $collection->handle()),
@@ -150,7 +151,7 @@ class SpreadsheetController extends CpController
             }
 
             if ($result['ok']) {
-                $result['row'] = $presenter->row(Entry::find($change['id'])->fromWorkingCopy());
+                $result['row'] = $presenter->row(Entry::find($change['id']));
             }
 
             $results[$change['id']] = $result;
@@ -177,7 +178,7 @@ class SpreadsheetController extends CpController
         abort_unless($column && $column['kind'] === 'relationship', 404);
 
         if ($ids = array_filter((array) $request->input('ids', []))) {
-            return ['labels' => Rows::describe($column['relationship'], $ids)];
+            return ['labels' => (new Lookup($user))->describe($column, array_map('strval', array_slice($ids, 0, 500)))];
         }
 
         return ['results' => (new Lookup($user))->search($column, $request->input('q'), $request->input('site'))];

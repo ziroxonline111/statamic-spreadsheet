@@ -26,9 +26,15 @@ class Rows
 
     public function row(Entry $entry): array
     {
-        $blueprint = $entry->blueprint();
+        $revisions = $entry->revisionsEnabled();
+
+        // With revisions, the grid shows and saves the working copy, like the entry page.
+        $values = $revisions ? $entry->fromWorkingCopy() : $entry;
+        $blueprint = $values->blueprint();
         $hasOrigin = $entry->hasOrigin();
-        $locked = [];
+
+        // With revisions, publishing goes through the entry page, as in the Control Panel.
+        $locked = $revisions ? ['published'] : [];
 
         $row = [
             '_id' => (string) $entry->id(),
@@ -45,10 +51,10 @@ class Rows
         foreach ($this->columns as $handle => $column) {
             if ($column['builtin'] ?? false) {
                 $row[$handle] = match ($handle) {
-                    'title' => $entry->value('title'),
-                    'slug' => $entry->slug(),
+                    'title' => $values->value('title'),
+                    'slug' => $values->slug(),
                     'published' => (bool) $entry->published(),
-                    'date' => $entry->hasDate() ? $entry->date()?->format($column['time'] ? 'Y-m-d H:i' : 'Y-m-d') : null,
+                    'date' => $values->hasDate() ? $this->entryDate($values, $blueprint) : null,
                 };
 
                 continue;
@@ -67,7 +73,7 @@ class Rows
                 $locked[] = $handle;
             }
 
-            $raw = $hasOrigin ? $entry->value($handle) : $entry->get($handle);
+            $raw = $hasOrigin ? $values->value($handle) : $values->get($handle);
             $row[$handle] = $this->uiValue($field, $raw, $column);
         }
 
@@ -76,14 +82,24 @@ class Rows
         return $row;
     }
 
+    /** The entry date in the date field's own format, from a copy so the entry's date is not touched. */
+    private function entryDate(Entry $entry, $blueprint)
+    {
+        $date = $entry->date()?->copy()->setTimezone(config('app.timezone'));
+        $field = $blueprint?->field('date');
+
+        if (! $date || ! $field) {
+            return $date?->format('Y-m-d');
+        }
+
+        return $field->fieldtype()->preProcess($date);
+    }
+
+    /** The value in the shape the entry form uses: the fieldtype's own preProcess. */
     public function uiValue($field, $raw, array $column)
     {
         if ($column['kind'] === 'readonly') {
             return $this->summary($raw);
-        }
-
-        if ($column['kind'] === 'date') {
-            return $raw instanceof \DateTimeInterface ? $raw->format($column['time'] ? 'Y-m-d H:i' : 'Y-m-d') : $raw;
         }
 
         try {

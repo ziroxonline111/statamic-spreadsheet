@@ -12,8 +12,8 @@
         }
     ],
     "support": {
-        "email": "support@karelialabs.atlassian.net",
-        "docs": "https://ziroxonline111.github.io/karelia-labs/statamic-spreadsheet/"
+        "email": "support@karelialabs.com",
+        "docs": "https://ziroxonline111.github.io/karelia-labs/products/karelia-spreadsheet/docs/"
     },
     "autoload": {
         "psr-4": {

@@ -16,8 +16,9 @@ import {
 import { VGrid } from '@revolist/vue3-datagrid';
 import CellPicker from '../components/CellPicker.vue';
 import FindReplace from '../components/FindReplace.vue';
-import { display, parse, same, toText } from '../lib/values.js';
+import { display, fromServer, parse, same, toServer, toText } from '../lib/values.js';
 import * as csv from '../lib/csv.js';
+import { inChunks } from '../lib/chunks.js';
 import { http } from '../http.js';
 
 const props = defineProps({
@@ -31,6 +32,7 @@ const props = defineProps({
     saveUrl: String,
     lookupUrl: String,
     indexUrl: String,
+    chunk: { type: Number, default: 100 },
 });
 
 const DIRTY = 'karelia-spreadsheet';
@@ -42,6 +44,7 @@ const grid = ref(null);
 const source = shallowRef([]);
 const loading = ref(true);
 const saving = ref(false);
+const progress = ref(null); // { done, total } while a big save runs
 const total = ref(0);
 const truncated = ref(false);
 const search = ref('');
@@ -190,14 +193,31 @@ function snapshot(row) {
     return copy;
 }
 
+/** A row from the server as the sheet shows it (dates in local time). */
+function present(row) {
+    for (const column of props.columns) {
+        if (column.handle in row) row[column.handle] = fromServer(column, row[column.handle]);
+    }
+    return row;
+}
+
+// Only the newest request may fill the sheet: an older search can answer last.
+let loadCount = 0;
+let loadedSearch = search.value;
+
 function load() {
+    const current = ++loadCount;
+    const searched = search.value;
     loading.value = true;
 
     http()
         .get(props.rowsUrl, {
-            params: { site: site.value, search: search.value || undefined, ids: selection.value.length ? selection.value : undefined },
+            params: { site: site.value, search: searched || undefined, ids: selection.value.length ? selection.value : undefined },
         })
         .then(({ data }) => {
+            if (current !== loadCount) return;
+            loadedSearch = searched;
+            data.rows.forEach(present);
             originals.clear();
             for (const key of [changes, clientErrors, serverErrors, notes]) Object.keys(key).forEach((k) => delete key[k]);
             history.length = 0;
@@ -211,11 +231,14 @@ function load() {
             truncated.value = data.truncated;
             source.value = data.rows;
         })
-        .catch((e) => Statamic.$toast.error(e.response?.data?.message || __('Something went wrong')))
-        .finally(() => (loading.value = false));
+        .catch((e) => current === loadCount && Statamic.$toast.error(e.response?.data?.message || __('Something went wrong')))
+        .finally(() => current === loadCount && (loading.value = false));
 }
 
 function requestLoad(change) {
+    // Not while a save is sending its parts: the sheet must stay as it is until it has.
+    if (saving.value) return;
+
     if (changeCount.value > 0) {
         pendingLoad.value = change;
         confirmDiscard.value = true;
@@ -401,13 +424,18 @@ function applyReplacements(replacements) {
 }
 
 function discard() {
+    confirmDiscard.value = false;
     load();
 }
 
 // ----- Saving ------------------------------------------------------------
 
 function save() {
+    // Ctrl+S while a big save is still running must not send the same changes again.
+    if (saving.value) return;
+
     const payload = [];
+    const sent = {}; // id -> { prop: value as the sheet shows it }
     let skipped = 0;
 
     for (const [id, values] of Object.entries(changes)) {
@@ -419,7 +447,13 @@ function save() {
             }
             clean[prop] = value;
         }
-        if (Object.keys(clean).length) payload.push({ id, values: clean });
+        if (Object.keys(clean).length) {
+            sent[id] = clean;
+            payload.push({
+                id,
+                values: Object.fromEntries(Object.entries(clean).map(([prop, value]) => [prop, toServer(columnsByHandle[prop], value)])),
+            });
+        }
     }
 
     if (!payload.length) {
@@ -428,37 +462,57 @@ function save() {
     }
 
     saving.value = true;
+    progress.value = payload.length > props.chunk ? { done: 0, total: payload.length } : null;
+    let saved = 0;
+    let failed = 0;
 
-    http()
-        .post(props.saveUrl, { changes: payload })
-        .then(({ data }) => {
-            mergeLabels(data.labels);
+    // One request per chunk, so a big save never runs into the server's time limit.
+    inChunks(payload, props.chunk, (chunk) => http().post(props.saveUrl, { changes: chunk }).then((r) => r.data), (data, done) => {
+        mergeLabels(data.labels);
 
-            for (const [id, result] of Object.entries(data.results)) {
-                const row = rowById(id);
-                delete notes[id];
+        for (const [id, result] of Object.entries(data.results)) {
+            const row = rowById(id);
+            delete notes[id];
 
-                if (result.ok) {
-                    delete serverErrors[id];
-                    for (const prop of Object.keys(payload.find((p) => p.id === id).values)) delete changes[id]?.[prop];
-                    if (row && result.row) {
-                        Object.assign(row, result.row);
-                        originals.set(id, snapshot(row));
-                        // Re-apply anything changed while saving or skipped for errors.
-                        for (const [prop, value] of Object.entries(changes[id] || {})) row[prop] = value;
-                    }
-                    if (result.note) notes[id] = result.note;
-                } else {
-                    serverErrors[id] = result.errors;
+            if (result.ok) {
+                saved++;
+                delete serverErrors[id];
+                // Only what was sent is saved: a cell edited again while saving stays changed.
+                for (const [prop, value] of Object.entries(sent[id] || {})) {
+                    if (changes[id] && same(changes[id][prop], value)) delete changes[id][prop];
                 }
+                if (row && result.row) {
+                    Object.assign(row, present({ ...result.row }));
+                    originals.set(id, snapshot(row));
+                    // Re-apply anything changed while saving or skipped for errors.
+                    for (const [prop, value] of Object.entries(changes[id] || {})) row[prop] = value;
+                }
+                if (result.note) notes[id] = result.note;
+            } else {
+                failed++;
+                serverErrors[id] = result.errors;
+            }
+        }
+
+        if (progress.value) progress.value = { done, total: payload.length };
+        refreshGrid();
+    })
+        .then(({ error }) => {
+            if (error) {
+                const reason = error.response?.data?.message || __('Something went wrong');
+                Statamic.$toast.error(saved ? reason + ' ' + __n(':count entry was saved before that.|:count entries were saved before that.', saved, { count: saved }) : reason);
+                return;
             }
 
-            const failed = Object.values(data.results).some((r) => !r.ok);
-            failed ? Statamic.$toast.error(data.message) : Statamic.$toast.success(data.message);
-            refreshGrid();
+            failed
+                ? Statamic.$toast.error(__(':saved saved, :failed need attention', { saved, failed }))
+                : Statamic.$toast.success(__n('Saved :count entry|Saved :count entries', saved, { count: saved }));
         })
-        .catch((e) => Statamic.$toast.error(e.response?.data?.message || __('Something went wrong')))
-        .finally(() => (saving.value = false));
+        .finally(() => {
+            saving.value = false;
+            progress.value = null;
+            refreshGrid();
+        });
 }
 
 // ----- CSV ---------------------------------------------------------------
@@ -551,8 +605,10 @@ const dirty = () => Statamic.$app.config.globalProperties.$dirty;
 watch(changeCount, (count) => (count > 0 ? dirty().add(DIRTY) : dirty().remove(DIRTY)));
 
 let searchTimer = null;
-watch(search, () => {
+watch(search, (value) => {
     clearTimeout(searchTimer);
+    // Back to what is loaded (e.g. after "keep my changes"): nothing to fetch.
+    if (value === loadedSearch) return;
     searchTimer = setTimeout(() => requestLoad(() => {}), 350);
 });
 
@@ -569,10 +625,14 @@ onBeforeUnmount(() => {
 const siteOptions = computed(() => props.sites.map((s) => ({ label: s.name, value: s.handle })));
 
 function changeSite(value) {
-    const previous = site.value;
-    site.value = value;
-    requestLoad(() => {});
-    if (changeCount.value > 0) site.value = previous;
+    // The site changes once the sheet is free to reload: right away, or after "Discard".
+    requestLoad(() => (site.value = value));
+}
+
+function keepChanges() {
+    pendingLoad.value = null;
+    // The search box goes back to what the sheet shows.
+    if (search.value !== loadedSearch) search.value = loadedSearch;
 }
 
 function clearSelection() {
@@ -605,9 +665,9 @@ function confirmedDiscard() {
                 {{ __n(':count unsaved change|:count unsaved changes', changeCount, { count: changeCount }) }}
                 <template v-if="changedEntries > 1">({{ __n('in :count entry|in :count entries', changedEntries, { count: changedEntries }) }})</template>
             </span>
-            <Button v-if="changeCount" :text="__('Discard')" variant="ghost" @click="confirmDiscard = true" />
+            <Button v-if="changeCount" :text="__('Discard')" variant="ghost" :disabled="saving" @click="confirmDiscard = true" />
             <Button
-                :text="__('Save')"
+                :text="progress ? __('Saving :done of :total…', progress) : __('Save')"
                 variant="primary"
                 :loading="saving"
                 :disabled="!changeCount || saving"
@@ -619,12 +679,13 @@ function confirmedDiscard() {
         </Header>
 
         <div class="flex flex-wrap items-center gap-2 mb-3">
-            <Input v-model="search" :placeholder="__('Search titles…')" icon-prepend="search-magnifying-glass" class="w-64" size="sm" clearable />
+            <Input v-model="search" :placeholder="__('Search titles…')" icon-prepend="search-magnifying-glass" class="w-64" size="sm" clearable :disabled="saving" />
 
             <Select
                 v-if="siteOptions.length > 1"
                 :model-value="site"
                 :options="siteOptions"
+                :disabled="saving"
                 size="sm"
                 class="w-44"
                 @update:model-value="changeSite"
@@ -655,13 +716,13 @@ function confirmedDiscard() {
             <div class="flex-1" />
 
             <Button :text="__('Export CSV')" icon="download" size="sm" variant="ghost" @click="exportCsv" />
-            <Button :text="__('Import CSV')" icon="upload" size="sm" variant="ghost" @click="fileInput.click()" />
+            <Button :text="__('Import CSV')" icon="upload" size="sm" variant="ghost" :disabled="saving" @click="fileInput.click()" />
             <input ref="fileInput" type="file" accept=".csv,text/csv" class="hidden" @change="importCsv" />
         </div>
 
         <div v-if="selection.length" class="ks-banner mb-3">
             {{ __n('Showing the :count entry you selected.|Showing the :count entries you selected.', selection.length, { count: selection.length }) }}
-            <button type="button" class="underline" @click="clearSelection">{{ __('Show all entries') }}</button>
+            <button type="button" class="underline" :disabled="saving" @click="clearSelection">{{ __('Show all entries') }}</button>
         </div>
 
         <div v-if="truncated" class="ks-banner ks-banner-warning mb-3">
@@ -725,7 +786,7 @@ function confirmedDiscard() {
             danger
             @update:open="confirmDiscard = $event"
             @confirm="pendingLoad ? confirmedDiscard() : discard()"
-            @cancel="pendingLoad = null"
+            @cancel="keepChanges"
         />
     </div>
 </template>

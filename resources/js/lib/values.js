@@ -92,12 +92,18 @@ export function parse(column, input, labels = {}) {
 
         case 'date': {
             if (isEmpty(input)) return { value: null };
-            const text = String(input).trim();
-            const pattern = column.time ? /^\d{4}-\d{2}-\d{2}( \d{1,2}:\d{2})?$/ : /^\d{4}-\d{2}-\d{2}$/;
-            if (!pattern.test(text) || Number.isNaN(Date.parse(text.replace(' ', 'T')))) {
-                return { value: text, error: column.time ? __('Use YYYY-MM-DD HH:MM') : __('Use YYYY-MM-DD') };
+            let text = String(input).trim();
+            // A UTC value from the server or another sheet: show it as local time.
+            if (ISO_UTC.test(text)) text = fromServer(column, text);
+            const parts = readDate(text);
+            const ok = parts && (column.time || parts.h === undefined) && (column.seconds || parts.s === undefined);
+            if (!ok) {
+                return {
+                    value: text,
+                    error: column.time ? (column.seconds ? __('Use YYYY-MM-DD HH:MM:SS') : __('Use YYYY-MM-DD HH:MM')) : __('Use YYYY-MM-DD'),
+                };
             }
-            return { value: text };
+            return { value: dateText(column, parts) };
         }
 
         default:
@@ -126,6 +132,79 @@ export function display(column, value, labels = {}) {
         default:
             return Array.isArray(value) ? value.join(', ') : String(value);
     }
+}
+
+// ----- Dates ----------------------------------------------------------------
+//
+// Like the entry form's date picker: when a date field's format has a time
+// (column.utc, Statamic 6's default even with the time hidden), the server sends
+// and expects UTC ("2026-11-29T09:00:00.000Z"). The sheet shows and edits it as
+// local text ("2026-11-29 10:00") in the field's time zone, or the browser's.
+
+const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
+const pad = (n) => String(n).padStart(2, '0');
+
+function zoneOf(column) {
+    return column.timezone && column.timezone !== 'auto' ? column.timezone : undefined;
+}
+
+/** The wall clock in a time zone (undefined: the browser's) at a moment. */
+function wallClock(date, timeZone) {
+    const parts = {};
+    const format = new Intl.DateTimeFormat('en-US', {
+        timeZone,
+        hourCycle: 'h23',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+    });
+    for (const part of format.formatToParts(date)) parts[part.type] = part.value;
+    return { y: +parts.year, mo: +parts.month, d: +parts.day, h: +parts.hour % 24, mi: +parts.minute, s: +parts.second };
+}
+
+/** "2026-11-29", "2026-11-29 9:05" or "2026-11-29 09:05:30" as numbers, or null when it is not a real date. */
+function readDate(text) {
+    const m = String(text).match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+    if (!m) return null;
+    const [y, mo, d] = [+m[1], +m[2], +m[3]];
+    const h = m[4] === undefined ? undefined : +m[4];
+    const mi = m[5] === undefined ? undefined : +m[5];
+    const s = m[6] === undefined ? undefined : +m[6];
+    const day = new Date(Date.UTC(y, mo - 1, d));
+    if (day.getUTCFullYear() !== y || day.getUTCMonth() !== mo - 1 || day.getUTCDate() !== d) return null;
+    if (h !== undefined && (h > 23 || mi > 59 || (s ?? 0) > 59)) return null;
+    return { y, mo, d, h, mi, s };
+}
+
+function dateText(column, p) {
+    let text = `${p.y}-${pad(p.mo)}-${pad(p.d)}`;
+    if (column.time) text += ` ${pad(p.h ?? 0)}:${pad(p.mi ?? 0)}` + (column.seconds ? `:${pad(p.s ?? 0)}` : '');
+    return text;
+}
+
+/** A value from the server as the sheet shows it. */
+export function fromServer(column, value) {
+    if (column.kind !== 'date' || !column.utc || typeof value !== 'string' || !ISO_UTC.test(value)) return value;
+    return dateText(column, wallClock(new Date(value), zoneOf(column)));
+}
+
+/** A value from the sheet as the server expects it. */
+export function toServer(column, value) {
+    if (column.kind !== 'date' || !column.utc || typeof value !== 'string') return value;
+    const p = readDate(value);
+    if (!p) return value;
+    const wall = Date.UTC(p.y, p.mo - 1, p.d, p.h ?? 0, p.mi ?? 0, p.s ?? 0);
+    // The zone's offset at that moment, checked twice for daylight saving changes.
+    const offset = (t) => {
+        const c = wallClock(new Date(t), zoneOf(column));
+        return Date.UTC(c.y, c.mo - 1, c.d, c.h, c.mi, c.s) - t;
+    };
+    let utc = wall - offset(wall);
+    utc = wall - offset(utc);
+    return new Date(utc).toISOString();
 }
 
 /** Plain text for copying and CSV: ids rather than titles, so it pastes back. */

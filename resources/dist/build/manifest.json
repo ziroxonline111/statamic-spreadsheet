@@ -1,6 +1,6 @@
 {
-  "_SpreadsheetEditor-DILP8sdS.js": {
-    "file": "assets/SpreadsheetEditor-DILP8sdS.js",
+  "_SpreadsheetEditor-psuY91HP.js": {
+    "file": "assets/SpreadsheetEditor-psuY91HP.js",
     "name": "SpreadsheetEditor",
     "isDynamicEntry": true,
     "imports": [
@@ -14,23 +14,23 @@
       "node_modules/@revolist/revogrid/dist/esm/revogr-data_4.entry.js"
     ]
   },
-  "_edit.utils-3ZbhQCv_-CRymhIdF.js": {
-    "file": "assets/edit.utils-3ZbhQCv_-CRymhIdF.js",
+  "_edit.utils-3ZbhQCv_-BriHQAX1.js": {
+    "file": "assets/edit.utils-3ZbhQCv_-BriHQAX1.js",
     "name": "edit.utils-3ZbhQCv_",
     "imports": [
-      "_SpreadsheetEditor-DILP8sdS.js"
+      "_SpreadsheetEditor-psuY91HP.js"
     ]
   },
   "_events-BvSmBueA-k9NlCA2M.js": {
     "file": "assets/events-BvSmBueA-k9NlCA2M.js",
     "name": "events-BvSmBueA"
   },
-  "_throttle-3rhqdcLy-CEgZ5aYt.js": {
-    "file": "assets/throttle-3rhqdcLy-CEgZ5aYt.js",
+  "_throttle-3rhqdcLy-CXJj5CMF.js": {
+    "file": "assets/throttle-3rhqdcLy-CXJj5CMF.js",
     "name": "throttle-3rhqdcLy",
     "imports": [
       "_viewport.helpers-CoCAvmZs-BklLoqZc.js",
-      "_SpreadsheetEditor-DILP8sdS.js"
+      "_SpreadsheetEditor-psuY91HP.js"
     ]
   },
   "_viewport.helpers-CoCAvmZs-BklLoqZc.js": {
@@ -38,61 +38,61 @@
     "name": "viewport.helpers-CoCAvmZs"
   },
   "node_modules/@revolist/revogrid/dist/esm/revo-grid.entry.js": {
-    "file": "assets/revo-grid.entry-o41_wyqw.js",
+    "file": "assets/revo-grid.entry-CeUEjGjB.js",
     "name": "revo-grid.entry",
     "src": "node_modules/@revolist/revogrid/dist/esm/revo-grid.entry.js",
     "isDynamicEntry": true,
     "imports": [
-      "_SpreadsheetEditor-DILP8sdS.js",
+      "_SpreadsheetEditor-psuY91HP.js",
       "_viewport.helpers-CoCAvmZs-BklLoqZc.js",
       "_events-BvSmBueA-k9NlCA2M.js",
       "resources/js/addon.js"
     ]
   },
   "node_modules/@revolist/revogrid/dist/esm/revogr-attribution_7.entry.js": {
-    "file": "assets/revogr-attribution_7.entry-CXi6NhP2.js",
+    "file": "assets/revogr-attribution_7.entry-CVVgaVhL.js",
     "name": "revogr-attribution_7.entry",
     "src": "node_modules/@revolist/revogrid/dist/esm/revogr-attribution_7.entry.js",
     "isDynamicEntry": true,
     "imports": [
-      "_SpreadsheetEditor-DILP8sdS.js",
+      "_SpreadsheetEditor-psuY91HP.js",
       "_events-BvSmBueA-k9NlCA2M.js",
-      "_edit.utils-3ZbhQCv_-CRymhIdF.js",
+      "_edit.utils-3ZbhQCv_-BriHQAX1.js",
       "_viewport.helpers-CoCAvmZs-BklLoqZc.js",
-      "_throttle-3rhqdcLy-CEgZ5aYt.js",
+      "_throttle-3rhqdcLy-CXJj5CMF.js",
       "resources/js/addon.js"
     ]
   },
   "node_modules/@revolist/revogrid/dist/esm/revogr-clipboard_3.entry.js": {
-    "file": "assets/revogr-clipboard_3.entry-MRJlEJ_f.js",
+    "file": "assets/revogr-clipboard_3.entry-DtmUQOrA.js",
     "name": "revogr-clipboard_3.entry",
     "src": "node_modules/@revolist/revogrid/dist/esm/revogr-clipboard_3.entry.js",
     "isDynamicEntry": true,
     "imports": [
-      "_SpreadsheetEditor-DILP8sdS.js",
-      "_edit.utils-3ZbhQCv_-CRymhIdF.js",
+      "_SpreadsheetEditor-psuY91HP.js",
+      "_edit.utils-3ZbhQCv_-BriHQAX1.js",
       "resources/js/addon.js"
     ]
   },
   "node_modules/@revolist/revogrid/dist/esm/revogr-data_4.entry.js": {
-    "file": "assets/revogr-data_4.entry-DX1hR0yU.js",
+    "file": "assets/revogr-data_4.entry-D-2eccPN.js",
     "name": "revogr-data_4.entry",
     "src": "node_modules/@revolist/revogrid/dist/esm/revogr-data_4.entry.js",
     "isDynamicEntry": true,
     "imports": [
-      "_SpreadsheetEditor-DILP8sdS.js",
-      "_throttle-3rhqdcLy-CEgZ5aYt.js",
+      "_SpreadsheetEditor-psuY91HP.js",
+      "_throttle-3rhqdcLy-CXJj5CMF.js",
       "_viewport.helpers-CoCAvmZs-BklLoqZc.js",
       "resources/js/addon.js"
     ]
   },
   "node_modules/@revolist/revogrid/dist/esm/revogr-filter-panel.entry.js": {
-    "file": "assets/revogr-filter-panel.entry-CQu5OCEz.js",
+    "file": "assets/revogr-filter-panel.entry-jXRxe3ox.js",
     "name": "revogr-filter-panel.entry",
     "src": "node_modules/@revolist/revogrid/dist/esm/revogr-filter-panel.entry.js",
     "isDynamicEntry": true,
     "imports": [
-      "_SpreadsheetEditor-DILP8sdS.js",
+      "_SpreadsheetEditor-psuY91HP.js",
       "resources/js/addon.js"
     ]
   },
@@ -102,12 +102,12 @@
     "isEntry": true
   },
   "resources/js/addon.js": {
-    "file": "assets/addon-DEVrlDMa.js",
+    "file": "assets/addon-Bg2PnEbU.js",
     "name": "addon",
     "src": "resources/js/addon.js",
     "isEntry": true,
     "dynamicImports": [
-      "_SpreadsheetEditor-DILP8sdS.js"
+      "_SpreadsheetEditor-psuY91HP.js"
     ]
   }
 }

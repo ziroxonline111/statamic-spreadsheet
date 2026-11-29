@@ -115,7 +115,7 @@ class Columns
                     break;
                 }
                 $column['kind'] = 'date';
-                $column['time'] = (bool) ($config['time_enabled'] ?? false);
+                $column += $this->dateConfig($field);
                 break;
 
             case in_array($type, self::RELATIONSHIP, true):
@@ -138,7 +138,7 @@ class Columns
 
     private function builtIn(string $handle, string $label, string $kind, bool $pinned = false): array
     {
-        return [
+        $column = [
             'handle' => $handle,
             'label' => $label,
             'fieldtype' => $handle,
@@ -149,7 +149,30 @@ class Columns
             'blueprints' => null,
             'pinned' => $pinned,
             'builtin' => true,
-            'time' => $handle === 'date' && $this->collection->entryBlueprint()?->field('date')?->get('time_enabled'),
+        ];
+
+        if ($handle === 'date') {
+            $column += $this->dateConfig($this->collection->entryBlueprint()?->field('date'));
+        }
+
+        return $column;
+    }
+
+    /**
+     * How a date column is shown and sent, the same way as the entry form's date
+     * picker: when the field's format has a time (Statamic 6's default, even with
+     * the time hidden), values travel as UTC ISO strings and are shown in the
+     * field's time zone, or the browser's.
+     */
+    private function dateConfig(?Field $field): array
+    {
+        $fieldtype = $field?->fieldtype();
+
+        return [
+            'time' => (bool) $field?->get('time_enabled'),
+            'seconds' => (bool) $field?->get('time_seconds_enabled'),
+            'utc' => $fieldtype ? $fieldtype->formatHasTime() : false,
+            'timezone' => $fieldtype ? ($fieldtype->preload()['timezone'] ?? 'auto') : 'auto',
         ];
     }
 

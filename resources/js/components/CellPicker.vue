@@ -39,20 +39,24 @@ function toggle(id, on) {
 }
 
 let timer = null;
+let asked = 0;
 function lookup() {
     if (props.column.kind !== 'relationship') return;
     clearTimeout(timer);
     timer = setTimeout(() => {
+        // Only the newest search may show its results: an older one can answer last.
+        const current = ++asked;
         searching.value = true;
         http()
             .get(props.lookupUrl, { params: { field: props.column.handle, q: query.value, site: props.site } })
             .then(({ data }) => {
+                if (current !== asked) return;
                 results.value = data.results;
                 const add = {};
                 for (const r of data.results) add[r.id] = { title: r.title, thumb: r.thumb };
                 found.value = { ...found.value, ...add };
             })
-            .finally(() => (searching.value = false));
+            .finally(() => current === asked && (searching.value = false));
     }, 200);
 }
 

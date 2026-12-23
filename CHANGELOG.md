@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.1 (2026-12-23)
+
+Fix:
+
+- In windows narrower than about 1,650 pixels, which includes most laptops, the sheet made the page wider than the window. *Save*, *Export CSV* and *Import CSV* ended up outside it, and you had to scroll sideways to reach them. The sheet now keeps to the width of the page and scrolls its columns inside.
+
+Nothing to do when upgrading.
+
 ## 1.1.0 (2026-11-29)
 
 New:

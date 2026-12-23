@@ -7,8 +7,14 @@
     width: 100%;
 }
 
+/*
+ * The Control Panel puts the page in a CSS grid, which would otherwise grow with
+ * the sheet's columns and push Save and the CSV buttons out of view. With
+ * contain, the sheet takes the width it is given and scrolls its columns inside.
+ */
 .ks-grid-wrap {
     position: relative;
+    contain: inline-size;
     height: calc(100vh - 310px);
     min-height: 420px;
     border: 1px solid var(--color-gray-200);
